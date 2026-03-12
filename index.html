@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Péndulo Simple</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg-color: #f8fafc;
+            --panel-bg: #ffffff;
+            --text-color: #1e293b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100dvh;
+        }
+
+        .container {
+            background-color: var(--panel-bg);
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background-color: var(--primary);
+            color: white;
+            padding: 15px 20px;
+            text-align: center;
+        }
+
+        .content {
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            gap: 20px;
+        }
+
+        @media(min-width: 768px) {
+            .content {
+                flex-direction: row;
+            }
+        }
+
+        /* Se ajustó para mantener un aspecto cuadrado ideal para 360 grados */
+        canvas {
+            background-color: #e2e8f0;
+            border-radius: 8px;
+            width: 100%;
+            height: 100%;
+            max-width: calc(100dvh - 150px);
+            aspect-ratio: 1 / 1; 
+        }
+
+        .controls {
+            flex-basis: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Estilos para los nuevos inputs numéricos */
+        input[type="number"] {
+            width: 70px;
+            padding: 4px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            text-align: center;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 10px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        #btnPlay { background-color: #22c55e; color: white; }
+        #btnPause { background-color: #f59e0b; color: white; }
+        #btnReset { background-color: #ef4444; color: white; }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h2>Simulador de Péndulo Simple</h2>
+        </div>
+        
+        <div class="content">
+            <canvas id="canvas" width="600" height="600"></canvas>
+            
+            <div class="controls">
+                <div class="control-group">
+                    <label>Longitud (m): <input type="number" id="numLength" min="50" max="280" value="200"> </label>
+                    <input type="range" id="paramLength" min="50" max="280" value="200">
+                </div>
+                
+                <div class="control-group">
+                    <label>Gravedad (g): <input type="number" id="numGravity" min="1" max="25" step="0.1" value="9.8"></label>
+                    <input type="range" id="paramGravity" min="1" max="25" step="0.1" value="9.8">
+                </div>
+                
+                <div class="control-group">
+                    <label>Masa (g): <input type="number" id="numMass" min="5" max="50" value="20"></label>
+                    <input type="range" id="paramMass" min="5" max="50" value="20">
+                </div>
+
+                <div class="control-group">
+                    <label>Ángulo Inicial (θ): <input type="number" id="numAngle" min="-180" max="180" value="45"></label>
+                    <input type="range" id="paramAngle" min="-180" max="180" value="45">
+                </div>
+
+                <div class="buttons">
+                    <button id="btnPlay">Iniciar</button>
+                    <button id="btnPause">Pausar</button>
+                    <button id="btnReset">Reiniciar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Referencias a los inputs Range (deslizadores)
+        const paramLength = document.getElementById('paramLength');
+        const paramGravity = document.getElementById('paramGravity');
+        const paramMass = document.getElementById('paramMass');
+        const paramAngle = document.getElementById('paramAngle');
+
+        // Referencias a los inputs Number (texto)
+        const numLength = document.getElementById('numLength');
+        const numGravity = document.getElementById('numGravity');
+        const numMass = document.getElementById('numMass');
+        const numAngle = document.getElementById('numAngle');
+
+        // Variables del péndulo (Ahora el anclaje está en el puro centro)
+        let originX = canvas.width / 2;
+        let originY = canvas.height / 2; 
+        
+        let length = parseFloat(paramLength.value);
+        let gravity = parseFloat(paramGravity.value);
+        let massRadius = parseFloat(paramMass.value);
+        let initialAngle = parseFloat(paramAngle.value) * (Math.PI / 180);
+        
+        let angle = initialAngle;
+        let angularVelocity = 0;
+        let angularAcceleration = 0;
+        
+        // Fricción
+        const damping = 0.999; 
+
+        let isRunning = false;
+        let animationId;
+
+        // Función centralizada para actualizar física y vista
+        function updatePhysics() {
+            length = parseFloat(paramLength.value);
+            gravity = parseFloat(paramGravity.value);
+            massRadius = parseFloat(paramMass.value);
+            initialAngle = parseFloat(paramAngle.value) * (Math.PI / 180);
+
+            // Si no está corriendo, reseteamos a la posición inicial y dibujamos
+            if (!isRunning) {
+                angle = initialAngle;
+                angularVelocity = 0;
+                draw();
+            }
+        }
+
+        // Función para sincronizar un Range con un Number Input
+        function syncInputs(rangeEl, numberEl) {
+            // Cuando se mueve el deslizador
+            rangeEl.addEventListener('input', () => {
+                numberEl.value = rangeEl.value;
+                updatePhysics();
+            });
+            
+            // Cuando se escribe un número
+            numberEl.addEventListener('input', () => {
+                // Opcional: Validar límites mínimos y máximos
+                let val = parseFloat(numberEl.value);
+                let min = parseFloat(numberEl.min);
+                let max = parseFloat(numberEl.max);
+                
+                // Evitar errores si el campo está vacío temporalmente
+                if(isNaN(val)) return; 
+                
+                // Actualizar el deslizador
+                rangeEl.value = val;
+                updatePhysics();
+            });
+        }
+
+        // Vincular cada par de controles
+        syncInputs(paramLength, numLength);
+        syncInputs(paramGravity, numGravity);
+        syncInputs(paramMass, numMass);
+        syncInputs(paramAngle, numAngle);
+
+        // Lógica de dibujo en el Canvas
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Calcular posición x, y de la partícula (masa)
+            let bobX = originX + length * Math.sin(angle);
+            let bobY = originY + length * Math.cos(angle);
+
+            // Dibujar línea guía horizontal y vertical (opcional para ver el centro exacto)
+            ctx.beginPath();
+            ctx.setLineDash([5, 5]);
+            ctx.moveTo(0, originY);
+            ctx.lineTo(canvas.width, originY);
+            ctx.moveTo(originX, 0);
+            ctx.lineTo(originX, canvas.height);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.setLineDash([]); // Restaurar línea sólida
+
+            // 1. Dibujar el hilo
+            ctx.beginPath();
+            ctx.moveTo(originX, originY);
+            ctx.lineTo(bobX, bobY);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#64748b';
+            ctx.stroke();
+
+            // 2. Dibujar la partícula (Masa)
+            ctx.beginPath();
+            ctx.arc(bobX, bobY, massRadius, 0, 2 * Math.PI);
+            ctx.fillStyle = '#2563eb';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.stroke();
+
+            // 3. Dibujar el punto de anclaje (Centro exacto)
+            ctx.beginPath();
+            ctx.arc(originX, originY, 6, 0, 2 * Math.PI);
+            ctx.fillStyle = '#0f172a';
+            ctx.fill();
+        }
+
+        // Lógica física (Cálculos por fotograma)
+        function update() {
+            // Ecuación del péndulo
+            angularAcceleration = -(gravity / length) * Math.sin(angle);
+            
+            angularVelocity += angularAcceleration;
+            angularVelocity *= damping;
+            angle += angularVelocity;
+        }
+
+        // Bucle de animación
+        function animate() {
+            if (isRunning) {
+                update();
+                draw();
+            }
+            animationId = requestAnimationFrame(animate);
+        }
+
+        // Controles de botones
+        document.getElementById('btnPlay').addEventListener('click', () => {
+            isRunning = true;
+        });
+
+        document.getElementById('btnPause').addEventListener('click', () => {
+            isRunning = false;
+        });
+
+        document.getElementById('btnReset').addEventListener('click', () => {
+            isRunning = false;
+            angle = initialAngle;
+            angularVelocity = 0;
+            draw();
+        });
+
+        // Inicializar
+        updatePhysics();
+        animate();
+
+    </script>
+</body>
+</html>
